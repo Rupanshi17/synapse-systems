@@ -133,9 +133,6 @@ const HologramImage = ({ src, alt }: { src: string; alt: string }) => (
         animate={{ opacity: [0.3, 0.7, 0.3] }}
         transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
       />
-        key={pos}
-        className={`absolute w-4 h-4 ${pos} border-primary/30`}
-      />
     ))}
   </div>
 );
