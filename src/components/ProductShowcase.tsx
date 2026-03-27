@@ -26,53 +26,79 @@ const products = [
 
 const HologramImage = ({ src, alt }: { src: string; alt: string }) => (
   <div className="relative h-52 flex items-center justify-center my-6 group/holo">
-    {/* Base glow platform */}
+    {/* Base glow platform - ellipse light on "floor" */}
     <div
-      className="absolute bottom-0 left-1/2 -translate-x-1/2 w-32 h-2 rounded-full blur-md animate-glow-pulse"
-      style={{ background: "hsl(var(--cyan-glow) / 0.5)" }}
+      className="absolute bottom-1 left-1/2 -translate-x-1/2 w-36 h-3 rounded-full blur-lg animate-glow-pulse"
+      style={{ background: "hsl(var(--cyan-glow) / 0.4)" }}
+    />
+    <div
+      className="absolute bottom-0 left-1/2 -translate-x-1/2 w-24 h-1 rounded-full"
+      style={{ background: "hsl(var(--cyan-glow) / 0.6)" }}
     />
 
-    {/* Outer rotating ring */}
+    {/* Vertical light beam from base */}
+    <div
+      className="absolute bottom-1 left-1/2 -translate-x-1/2 w-[1px] h-full opacity-20"
+      style={{ background: "linear-gradient(to top, hsl(var(--cyan-glow) / 0.8), transparent 70%)" }}
+    />
+
+    {/* Holographic cone / projection field */}
+    <div
+      className="absolute bottom-2 left-1/2 -translate-x-1/2 w-0 h-0 opacity-[0.06]"
+      style={{
+        borderLeft: "80px solid transparent",
+        borderRight: "80px solid transparent",
+        borderBottom: "180px solid hsl(var(--cyan-glow))",
+      }}
+    />
+
+    {/* Outer rotating ring - tilted for 3D feel */}
     <motion.div
       animate={{ rotate: 360 }}
-      transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
-      className="absolute w-44 h-44 rounded-full border border-primary/10"
+      transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
+      className="absolute w-48 h-48 rounded-full border border-primary/10"
+      style={{ transform: "rotateX(60deg)" }}
     />
 
-    {/* Inner counter-rotating ring */}
-    <motion.div
-      animate={{ rotate: -360 }}
-      transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
-      className="absolute w-36 h-36 rounded-full border border-accent/10 border-dashed"
-    />
-
-    {/* Holographic scanline overlay */}
-    <div className="absolute inset-0 overflow-hidden rounded-lg pointer-events-none z-20 opacity-30 mix-blend-screen">
+    {/* Holographic scanlines */}
+    <div className="absolute inset-0 overflow-hidden rounded-lg pointer-events-none z-20 opacity-20 mix-blend-screen">
       <motion.div
-        animate={{ y: ["-100%", "200%"] }}
-        transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-        className="w-full h-8"
+        animate={{ y: ["-100%", "300%"] }}
+        transition={{ duration: 4, repeat: Infinity, ease: "linear" }}
+        className="w-full h-6"
         style={{
-          background:
-            "linear-gradient(180deg, transparent, hsl(var(--cyan-glow) / 0.4), transparent)",
+          background: "linear-gradient(180deg, transparent, hsl(var(--cyan-glow) / 0.5), transparent)",
         }}
       />
     </div>
 
-    {/* Holographic flicker + float */}
+    {/* Horizontal scan lines (static) for CRT/hologram feel */}
+    <div
+      className="absolute inset-0 pointer-events-none z-20 opacity-[0.03]"
+      style={{
+        backgroundImage: "repeating-linear-gradient(0deg, transparent, transparent 2px, hsl(var(--cyan-glow) / 0.3) 2px, hsl(var(--cyan-glow) / 0.3) 3px)",
+      }}
+    />
+
+    {/* Main hologram: slow revolve + float + flicker */}
     <motion.div
       animate={{
-        y: [0, -8, 0],
-        opacity: [0.85, 1, 0.9, 1, 0.85],
-        rotateY: [0, 8, -8, 0],
+        y: [0, -10, 0],
+        rotateY: [0, 360],
+        opacity: [0.82, 1, 0.88, 1, 0.82],
       }}
       transition={{
-        y: { duration: 4, repeat: Infinity, ease: "easeInOut" },
-        opacity: { duration: 2.5, repeat: Infinity, ease: "easeInOut" },
-        rotateY: { duration: 6, repeat: Infinity, ease: "easeInOut" },
+        y: { duration: 5, repeat: Infinity, ease: "easeInOut" },
+        rotateY: { duration: 14, repeat: Infinity, ease: "linear" },
+        opacity: { duration: 3, repeat: Infinity, ease: "easeInOut" },
       }}
       className="relative z-10"
-      style={{ filter: "drop-shadow(0 0 12px hsl(var(--cyan-glow) / 0.6)) drop-shadow(0 0 30px hsl(var(--cyan-glow) / 0.25))" }}
+      style={{
+        perspective: "800px",
+        transformStyle: "preserve-3d",
+        filter:
+          "drop-shadow(0 0 8px hsl(var(--cyan-glow) / 0.7)) drop-shadow(0 0 25px hsl(var(--cyan-glow) / 0.3)) drop-shadow(0 0 50px hsl(var(--cyan-glow) / 0.1))",
+      }}
     >
       <img
         src={src}
@@ -80,31 +106,32 @@ const HologramImage = ({ src, alt }: { src: string; alt: string }) => (
         width={512}
         height={512}
         loading="lazy"
-        className="w-36 h-36 object-contain"
-        style={{
-          mixBlendMode: "screen",
-        }}
+        className="w-40 h-40 object-contain"
+        style={{ mixBlendMode: "screen" }}
       />
-      {/* Cyan hologram tint overlay */}
+      {/* Cyan hologram color wash */}
       <div
         className="absolute inset-0 pointer-events-none rounded-lg"
         style={{
-          background: "linear-gradient(180deg, hsl(var(--cyan-glow) / 0.08) 0%, hsl(var(--violet-accent) / 0.06) 100%)",
-          mixBlendMode: "overlay",
+          background:
+            "linear-gradient(180deg, hsl(var(--cyan-glow) / 0.1) 0%, hsl(var(--violet-accent) / 0.06) 50%, hsl(var(--cyan-glow) / 0.08) 100%)",
+          mixBlendMode: "color",
         }}
       />
     </motion.div>
 
-    {/* Corner brackets */}
+    {/* Corner targeting brackets */}
     {[
-      "top-2 left-6 border-t border-l",
-      "top-2 right-6 border-t border-r",
-      "bottom-2 left-6 border-b border-l",
-      "bottom-2 right-6 border-b border-r",
+      "top-2 left-4 border-t border-l",
+      "top-2 right-4 border-t border-r",
+      "bottom-4 left-4 border-b border-l",
+      "bottom-4 right-4 border-b border-r",
     ].map((pos) => (
-      <div
+      <motion.div
         key={pos}
-        className={`absolute w-4 h-4 ${pos} border-primary/30`}
+        className={`absolute w-5 h-5 ${pos} border-primary/20`}
+        animate={{ opacity: [0.3, 0.7, 0.3] }}
+        transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
       />
     ))}
   </div>
