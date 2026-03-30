@@ -1,201 +1,387 @@
 import { useRef, useMemo, useState } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { Float } from "@react-three/drei";
 import * as THREE from "three";
 import { motion } from "framer-motion";
 
-/* Shared solid material props */
-const cyan = { color: "#00D4E8", metalness: 0.7, roughness: 0.2 };
-const cyanBright = { color: "#00F0FF", metalness: 0.5, roughness: 0.15, emissive: "#00F0FF", emissiveIntensity: 0.3 };
-const violet = { color: "#8B6FFF", metalness: 0.6, roughness: 0.25, emissive: "#7A5CFF", emissiveIntensity: 0.2 };
-const dark = { color: "#1a2a3a", metalness: 0.8, roughness: 0.3 };
+/* Shared materials */
+const mat = {
+  body: { color: "#0a1828", metalness: 0.9, roughness: 0.15 },
+  chrome: { color: "#c0d8e8", metalness: 1, roughness: 0.05 },
+  cyan: { color: "#00E5FF", metalness: 0.6, roughness: 0.1, emissive: "#00E5FF", emissiveIntensity: 0.25 },
+  cyanGlow: { color: "#00F0FF", metalness: 0.4, roughness: 0.1, emissive: "#00F0FF", emissiveIntensity: 0.5 },
+  violet: { color: "#9370FF", metalness: 0.7, roughness: 0.15, emissive: "#7A5CFF", emissiveIntensity: 0.2 },
+  glass: { color: "#40e0ff", metalness: 0.3, roughness: 0.05, transparent: true, opacity: 0.35 },
+  screen: { color: "#003845", metalness: 0.2, roughness: 0.1, emissive: "#00B8D4", emissiveIntensity: 0.6 },
+  rubber: { color: "#0d1520", metalness: 0.1, roughness: 0.8 },
+};
 
-/* ─── Zoom on hover wrapper ─── */
+/* ─── Zoom on hover ─── */
 const ZoomGroup = ({ children, hovered }: { children: React.ReactNode; hovered: boolean }) => {
   const ref = useRef<THREE.Group>(null!);
-  const target = hovered ? 1.25 : 1;
-  useFrame(() => {
-    ref.current.scale.lerp(new THREE.Vector3(target, target, target), 0.08);
-  });
+  const target = hovered ? 1.3 : 1;
+  useFrame(() => { ref.current.scale.lerp(new THREE.Vector3(target, target, target), 0.08); });
   return <group ref={ref}>{children}</group>;
 };
 
-/* ─── Hologram Box ─── */
+/* ═══════════════════════════════════════════
+   1. 3D HOLOGRAM — Glass pyramid display
+   ═══════════════════════════════════════════ */
 const HologramBox = () => {
   const ref = useRef<THREE.Group>(null!);
   useFrame((_, d) => { ref.current.rotation.y += d * 0.2; });
   return (
     <group ref={ref}>
-      <mesh><boxGeometry args={[0.8, 0.5, 0.8]} /><meshStandardMaterial {...dark} /></mesh>
-      <mesh position={[0, -0.3, 0]}><boxGeometry args={[1, 0.06, 1]} /><meshStandardMaterial {...cyan} /></mesh>
-      <mesh position={[0, 0, 0]}><boxGeometry args={[0.2, 0.2, 0.2]} /><meshStandardMaterial {...cyanBright} /></mesh>
-      {[0, Math.PI/2, Math.PI, Math.PI*1.5].map(a => (
-        <mesh key={a} position={[Math.cos(a)*0.35, 0.15, Math.sin(a)*0.35]} rotation={[0, 0, a > Math.PI ? 0.3 : -0.3]}>
-          <cylinderGeometry args={[0.012, 0.012, 0.5, 6]} /><meshStandardMaterial {...cyan} />
+      {/* Base platform */}
+      <mesh position={[0, -0.35, 0]}><boxGeometry args={[1, 0.08, 1]} /><meshStandardMaterial {...mat.body} /></mesh>
+      <mesh position={[0, -0.28, 0]}><boxGeometry args={[0.9, 0.04, 0.9]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      {/* Glass walls */}
+      {[0, Math.PI/2, Math.PI, Math.PI*1.5].map((a, i) => (
+        <mesh key={i} position={[Math.cos(a)*0.4, 0, Math.sin(a)*0.4]} rotation={[0, a, 0]}>
+          <boxGeometry args={[0.8, 0.55, 0.02]} /><meshStandardMaterial {...mat.glass} />
         </mesh>
       ))}
+      {/* Top frame */}
+      <mesh position={[0, 0.28, 0]}><boxGeometry args={[0.85, 0.03, 0.85]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      {/* Holographic object inside */}
+      <mesh position={[0, -0.05, 0]} rotation={[0.5, 0.5, 0]}><octahedronGeometry args={[0.15, 0]} /><meshStandardMaterial {...mat.cyanGlow} /></mesh>
+      {/* Light cone */}
+      <mesh position={[0, -0.15, 0]}><coneGeometry args={[0.25, 0.3, 16, 1, true]} /><meshStandardMaterial color="#00F0FF" transparent opacity={0.08} side={THREE.DoubleSide} /></mesh>
     </group>
   );
 };
 
-/* ─── Interactive Screen ─── */
+/* ═══════════════════════════════════════════
+   2. INTERACTIVE SCREENS — Tablet on stand
+   ═══════════════════════════════════════════ */
 const ScreenModel = () => {
   const ref = useRef<THREE.Group>(null!);
   useFrame((_, d) => { ref.current.rotation.y += d * 0.2; });
   return (
-    <group ref={ref} rotation={[0.1, 0.3, 0]}>
-      <mesh><boxGeometry args={[0.6, 0.9, 0.04]} /><meshStandardMaterial {...dark} /></mesh>
-      <mesh position={[0, 0, 0.025]}><planeGeometry args={[0.5, 0.75]} /><meshStandardMaterial {...cyanBright} /></mesh>
-      <mesh position={[0, -0.5, 0.1]}><cylinderGeometry args={[0.04, 0.08, 0.15, 8]} /><meshStandardMaterial {...violet} /></mesh>
-      <mesh position={[0.35, 0.2, 0.15]}><boxGeometry args={[0.15, 0.15, 0.02]} /><meshStandardMaterial {...cyan} /></mesh>
+    <group ref={ref}>
+      {/* Stand base */}
+      <mesh position={[0, -0.55, 0]}><cylinderGeometry args={[0.2, 0.25, 0.06, 24]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      {/* Stand pole */}
+      <mesh position={[0, -0.3, 0]}><cylinderGeometry args={[0.025, 0.03, 0.5, 12]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      {/* Tablet body */}
+      <mesh position={[0, 0.1, 0]} rotation={[0.08, 0.25, 0]}>
+        <boxGeometry args={[0.55, 0.8, 0.03]} /><meshStandardMaterial {...mat.body} />
+      </mesh>
+      {/* Screen */}
+      <mesh position={[0.003, 0.1, 0.017]} rotation={[0.08, 0.25, 0]}>
+        <planeGeometry args={[0.48, 0.7]} /><meshStandardMaterial {...mat.screen} />
+      </mesh>
+      {/* Camera dot */}
+      <mesh position={[0, 0.43, 0.02]} rotation={[0.08, 0.25, 0]}>
+        <sphereGeometry args={[0.012, 12, 12]} /><meshStandardMaterial {...mat.body} />
+      </mesh>
+      {/* Floating touch elements */}
+      <mesh position={[0.35, 0.2, 0.12]} rotation={[0.08, 0.25, 0]}>
+        <boxGeometry args={[0.1, 0.1, 0.015]} /><meshStandardMaterial {...mat.cyan} />
+      </mesh>
     </group>
   );
 };
 
-/* ─── AR/VR Phone ─── */
+/* ═══════════════════════════════════════════
+   3. AR & VR — VR Headset
+   ═══════════════════════════════════════════ */
 const ARVRModel = () => {
   const ref = useRef<THREE.Group>(null!);
   useFrame((_, d) => { ref.current.rotation.y += d * 0.2; });
   return (
-    <group ref={ref} rotation={[0.2, 0, 0.1]}>
-      <mesh><boxGeometry args={[0.5, 0.85, 0.04]} /><meshStandardMaterial {...dark} /></mesh>
-      <mesh position={[0, 0, 0.025]}><planeGeometry args={[0.42, 0.75]} /><meshStandardMaterial {...violet} /></mesh>
-      <mesh position={[0.3, -0.2, 0.3]}><boxGeometry args={[0.12, 0.12, 0.12]} /><meshStandardMaterial {...cyanBright} /></mesh>
-      <mesh position={[-0.15, 0.3, 0.25]}><boxGeometry args={[0.08, 0.08, 0.08]} /><meshStandardMaterial {...cyan} /></mesh>
+    <group ref={ref} rotation={[0.1, 0.2, 0]}>
+      {/* Main body */}
+      <mesh><boxGeometry args={[0.75, 0.4, 0.45]} /><meshStandardMaterial {...mat.body} /></mesh>
+      {/* Front visor - rounded */}
+      <mesh position={[0, 0, 0.24]}>
+        <boxGeometry args={[0.7, 0.35, 0.05]} /><meshStandardMaterial {...mat.glass} />
+      </mesh>
+      {/* Lenses inside */}
+      <mesh position={[-0.15, 0, 0.2]}><cylinderGeometry args={[0.1, 0.1, 0.04, 24]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      <mesh position={[0.15, 0, 0.2]}><cylinderGeometry args={[0.1, 0.1, 0.04, 24]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      <mesh position={[-0.15, 0, 0.22]}><cylinderGeometry args={[0.07, 0.07, 0.02, 24]} /><meshStandardMaterial {...mat.screen} /></mesh>
+      <mesh position={[0.15, 0, 0.22]}><cylinderGeometry args={[0.07, 0.07, 0.02, 24]} /><meshStandardMaterial {...mat.screen} /></mesh>
+      {/* Head strap */}
+      <mesh position={[-0.4, 0.05, -0.05]} rotation={[0, 0.3, 0]}><boxGeometry args={[0.12, 0.06, 0.35]} /><meshStandardMaterial {...mat.rubber} /></mesh>
+      <mesh position={[0.4, 0.05, -0.05]} rotation={[0, -0.3, 0]}><boxGeometry args={[0.12, 0.06, 0.35]} /><meshStandardMaterial {...mat.rubber} /></mesh>
+      {/* Top strap */}
+      <mesh position={[0, 0.22, -0.1]}><boxGeometry args={[0.08, 0.03, 0.4]} /><meshStandardMaterial {...mat.rubber} /></mesh>
+      {/* LED indicator */}
+      <mesh position={[0, 0.21, 0.22]}><sphereGeometry args={[0.02, 12, 12]} /><meshStandardMaterial {...mat.cyanGlow} /></mesh>
     </group>
   );
 };
 
-/* ─── Projector ─── */
+/* ═══════════════════════════════════════════
+   4. PROJECTION MAPPING — Projector
+   ═══════════════════════════════════════════ */
 const ProjectorModel = () => {
   const ref = useRef<THREE.Group>(null!);
   useFrame((_, d) => { ref.current.rotation.y += d * 0.2; });
   return (
     <group ref={ref}>
-      <mesh><boxGeometry args={[0.7, 0.35, 0.45]} /><meshStandardMaterial {...dark} /></mesh>
-      <mesh position={[0, 0.22, 0]}><cylinderGeometry args={[0.03, 0.03, 0.2, 8]} /><meshStandardMaterial {...cyan} /></mesh>
-      <mesh position={[0.4, 0, 0]}><cylinderGeometry args={[0.15, 0.12, 0.3, 16]} /><meshStandardMaterial {...cyanBright} /></mesh>
-      <mesh position={[0.4, 0, 0]} rotation={[0, 0, Math.PI/2]}><cylinderGeometry args={[0.1, 0.1, 0.05, 16]} /><meshStandardMaterial {...violet} /></mesh>
+      {/* Body */}
+      <mesh><boxGeometry args={[0.75, 0.3, 0.55]} /><meshStandardMaterial {...mat.body} /></mesh>
+      {/* Top panel */}
+      <mesh position={[0, 0.16, 0]}><boxGeometry args={[0.72, 0.02, 0.52]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      {/* Lens barrel */}
+      <mesh position={[0.42, 0, 0]} rotation={[0, 0, Math.PI/2]}>
+        <cylinderGeometry args={[0.13, 0.15, 0.12, 24]} /><meshStandardMaterial {...mat.chrome} />
+      </mesh>
+      <mesh position={[0.5, 0, 0]} rotation={[0, 0, Math.PI/2]}>
+        <cylinderGeometry args={[0.1, 0.12, 0.08, 24]} /><meshStandardMaterial {...mat.body} />
+      </mesh>
+      {/* Lens glass */}
+      <mesh position={[0.55, 0, 0]} rotation={[0, 0, Math.PI/2]}>
+        <circleGeometry args={[0.09, 24]} /><meshStandardMaterial {...mat.glass} />
+      </mesh>
+      {/* Vents */}
+      {[-0.15, -0.05, 0.05, 0.15].map(z => (
+        <mesh key={z} position={[-0.38, 0.05, z]}><boxGeometry args={[0.01, 0.08, 0.06]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      ))}
+      {/* Feet */}
+      {[[-0.25, -0.18, 0.2], [0.25, -0.18, 0.2], [-0.25, -0.18, -0.2], [0.25, -0.18, -0.2]].map((p, i) => (
+        <mesh key={i} position={p as [number,number,number]}><cylinderGeometry args={[0.03, 0.04, 0.04, 12]} /><meshStandardMaterial {...mat.rubber} /></mesh>
+      ))}
+      {/* Light beam */}
+      <mesh position={[0.7, 0, 0]} rotation={[0, 0, Math.PI/2]}>
+        <coneGeometry args={[0.35, 0.6, 16, 1, true]} /><meshStandardMaterial color="#00F0FF" transparent opacity={0.06} side={THREE.DoubleSide} />
+      </mesh>
     </group>
   );
 };
 
-/* ─── Kinetics ─── */
+/* ═══════════════════════════════════════════
+   5. KINETICS — Articulated kinetic sculpture
+   ═══════════════════════════════════════════ */
 const KineticsModel = () => {
   const ref = useRef<THREE.Group>(null!);
-  useFrame((_, d) => { ref.current.rotation.y += d * 0.25; ref.current.rotation.x += d * 0.05; });
+  useFrame((s, d) => { ref.current.rotation.y += d * 0.2; });
   const cubes = useMemo(() => {
-    const arr: { pos: [number,number,number]; s: number }[] = [];
-    for (let i = 0; i < 40; i++) arr.push({ pos: [(Math.random()-0.5)*1.2, (Math.random()-0.5)*1.2, (Math.random()-0.5)*1.2], s: 0.04 + Math.random()*0.04 });
-    return arr;
-  }, []);
-  return (
-    <group ref={ref}>
-      {cubes.map((c, i) => (
-        <mesh key={i} position={c.pos}><boxGeometry args={[c.s, c.s, c.s]} /><meshStandardMaterial {...(i%3===0 ? violet : cyanBright)} /></mesh>
-      ))}
-    </group>
-  );
-};
-
-/* ─── LED Ring ─── */
-const LEDModel = () => {
-  const ref = useRef<THREE.Group>(null!);
-  useFrame((_, d) => { ref.current.rotation.y += d * 0.2; });
-  return (
-    <group ref={ref}>
-      <mesh rotation={[Math.PI/6, 0, 0]}><torusGeometry args={[0.5, 0.12, 16, 32]} /><meshStandardMaterial {...cyan} /></mesh>
-      <mesh rotation={[Math.PI/6, 0, 0]}><torusGeometry args={[0.5, 0.08, 16, 32]} /><meshStandardMaterial {...violet} /></mesh>
-      {[0, 1, 2].map(i => {
-        const a = (i/3) * Math.PI * 2;
-        return <mesh key={i} position={[Math.cos(a)*0.5, Math.sin(a)*0.2, Math.sin(a)*0.5]}><boxGeometry args={[0.12, 0.06, 0.03]} /><meshStandardMaterial {...cyanBright} /></mesh>;
-      })}
-    </group>
-  );
-};
-
-/* ─── Game Controller ─── */
-const GamepadModel = () => {
-  const ref = useRef<THREE.Group>(null!);
-  useFrame((_, d) => { ref.current.rotation.y += d * 0.2; });
-  return (
-    <group ref={ref} rotation={[0.3, 0, 0]}>
-      <mesh><boxGeometry args={[0.9, 0.25, 0.5]} /><meshStandardMaterial {...dark} /></mesh>
-      <mesh position={[-0.4, -0.15, 0]}><cylinderGeometry args={[0.1, 0.08, 0.3, 12]} /><meshStandardMaterial {...dark} /></mesh>
-      <mesh position={[0.4, -0.15, 0]}><cylinderGeometry args={[0.1, 0.08, 0.3, 12]} /><meshStandardMaterial {...dark} /></mesh>
-      <mesh position={[0.25, 0.14, 0]}><sphereGeometry args={[0.05, 12, 12]} /><meshStandardMaterial {...violet} /></mesh>
-      <mesh position={[0.35, 0.14, 0.08]}><sphereGeometry args={[0.05, 12, 12]} /><meshStandardMaterial {...cyanBright} /></mesh>
-      <mesh position={[-0.2, 0.14, 0]}><boxGeometry args={[0.15, 0.025, 0.04]} /><meshStandardMaterial {...cyan} /></mesh>
-      <mesh position={[-0.2, 0.14, 0]}><boxGeometry args={[0.04, 0.025, 0.15]} /><meshStandardMaterial {...cyan} /></mesh>
-      <mesh position={[-0.1, 0.14, 0.15]}><sphereGeometry args={[0.06, 12, 12]} /><meshStandardMaterial {...cyan} /></mesh>
-      <mesh position={[0.15, 0.14, -0.1]}><sphereGeometry args={[0.06, 12, 12]} /><meshStandardMaterial {...cyan} /></mesh>
-    </group>
-  );
-};
-
-/* ─── LED Wall ─── */
-const LEDWallModel = () => {
-  const ref = useRef<THREE.Group>(null!);
-  useFrame((_, d) => { ref.current.rotation.y += d * 0.15; });
-  const panels = useMemo(() => {
-    const arr: { pos: [number,number,number]; h: number }[] = [];
-    for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) {
-      arr.push({ pos: [(x-1.5)*0.25, (y-1.5)*0.25, 0], h: 0.1 + Math.random()*0.15 });
+    const arr: { pos: [number,number,number]; s: number; phase: number }[] = [];
+    for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) for (let z = 0; z < 5; z++) {
+      if (Math.random() > 0.6) {
+        arr.push({ pos: [(x-2)*0.18, (y-2)*0.18, (z-2)*0.18], s: 0.06 + Math.random()*0.04, phase: Math.random()*Math.PI*2 });
+      }
     }
     return arr;
   }, []);
   return (
     <group ref={ref}>
+      {cubes.map((c, i) => (
+        <mesh key={i} position={c.pos}>
+          <boxGeometry args={[c.s, c.s, c.s]} />
+          <meshStandardMaterial {...(i%4===0 ? mat.violet : i%3===0 ? mat.cyan : mat.chrome)} />
+        </mesh>
+      ))}
+      {/* Central sphere */}
+      <mesh><sphereGeometry args={[0.08, 16, 16]} /><meshStandardMaterial {...mat.cyanGlow} /></mesh>
+    </group>
+  );
+};
+
+/* ═══════════════════════════════════════════
+   6. CUSTOM LED DISPLAY — Curved LED band
+   ═══════════════════════════════════════════ */
+const LEDModel = () => {
+  const ref = useRef<THREE.Group>(null!);
+  useFrame((_, d) => { ref.current.rotation.y += d * 0.2; });
+  return (
+    <group ref={ref}>
+      {/* Curved LED strip body */}
+      <mesh rotation={[Math.PI/8, 0, 0]}>
+        <torusGeometry args={[0.45, 0.09, 16, 32, Math.PI * 1.3]} /><meshStandardMaterial {...mat.body} />
+      </mesh>
+      {/* Inner screen surface */}
+      <mesh rotation={[Math.PI/8, 0, 0]}>
+        <torusGeometry args={[0.45, 0.07, 16, 32, Math.PI * 1.3]} /><meshStandardMaterial {...mat.screen} />
+      </mesh>
+      {/* LED pixels along the strip */}
+      {Array.from({length: 12}).map((_, i) => {
+        const a = (i/12) * Math.PI * 1.3 - Math.PI*0.65;
+        return (
+          <mesh key={i} position={[Math.cos(a)*0.45, Math.sin(a)*0.45*0.12 + 0.06, Math.sin(a)*0.45]} rotation={[Math.PI/8, 0, 0]}>
+            <boxGeometry args={[0.04, 0.04, 0.02]} />
+            <meshStandardMaterial {...(i%3===0 ? mat.cyanGlow : i%3===1 ? mat.violet : mat.cyan)} />
+          </mesh>
+        );
+      })}
+      {/* Support bracket */}
+      <mesh position={[0, -0.3, 0]}><cylinderGeometry args={[0.06, 0.15, 0.12, 16]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+    </group>
+  );
+};
+
+/* ═══════════════════════════════════════════
+   7. INTERACTIVE GAMES — Realistic Game Controller
+   ═══════════════════════════════════════════ */
+const GamepadModel = () => {
+  const ref = useRef<THREE.Group>(null!);
+  useFrame((_, d) => { ref.current.rotation.y += d * 0.18; });
+  return (
+    <group ref={ref} rotation={[0.35, 0, 0]}>
+      {/* Main body - wider center */}
+      <mesh><boxGeometry args={[0.85, 0.18, 0.45]} /><meshStandardMaterial {...mat.body} /></mesh>
+      {/* Rounded top */}
+      <mesh position={[0, 0.06, 0]}><boxGeometry args={[0.8, 0.08, 0.42]} /><meshStandardMaterial {...mat.body} /></mesh>
+
+      {/* Left grip */}
+      <mesh position={[-0.38, -0.18, 0.05]}><cylinderGeometry args={[0.09, 0.07, 0.35, 16]} /><meshStandardMaterial {...mat.rubber} /></mesh>
+      {/* Right grip */}
+      <mesh position={[0.38, -0.18, 0.05]}><cylinderGeometry args={[0.09, 0.07, 0.35, 16]} /><meshStandardMaterial {...mat.rubber} /></mesh>
+
+      {/* Left analog stick base */}
+      <mesh position={[-0.2, 0.11, 0.05]}><cylinderGeometry args={[0.07, 0.07, 0.03, 20]} /><meshStandardMaterial {...mat.body} /></mesh>
+      {/* Left analog stick */}
+      <mesh position={[-0.2, 0.14, 0.05]}><cylinderGeometry args={[0.045, 0.05, 0.04, 20]} /><meshStandardMaterial {...mat.rubber} /></mesh>
+      {/* Left stick cap (concave look) */}
+      <mesh position={[-0.2, 0.165, 0.05]}><cylinderGeometry args={[0.04, 0.045, 0.01, 20]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+
+      {/* Right analog stick base */}
+      <mesh position={[0.12, 0.11, -0.08]}><cylinderGeometry args={[0.07, 0.07, 0.03, 20]} /><meshStandardMaterial {...mat.body} /></mesh>
+      {/* Right analog stick */}
+      <mesh position={[0.12, 0.14, -0.08]}><cylinderGeometry args={[0.045, 0.05, 0.04, 20]} /><meshStandardMaterial {...mat.rubber} /></mesh>
+      <mesh position={[0.12, 0.165, -0.08]}><cylinderGeometry args={[0.04, 0.045, 0.01, 20]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+
+      {/* D-pad */}
+      <mesh position={[-0.2, 0.11, -0.1]}><boxGeometry args={[0.12, 0.02, 0.035]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      <mesh position={[-0.2, 0.11, -0.1]}><boxGeometry args={[0.035, 0.02, 0.12]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+
+      {/* Face buttons - ABXY style */}
+      {[[0.28, 0.12, 0.08], [0.22, 0.12, 0.02], [0.34, 0.12, 0.02], [0.28, 0.12, -0.04]].map((p, i) => (
+        <mesh key={i} position={p as [number,number,number]}>
+          <cylinderGeometry args={[0.025, 0.025, 0.02, 16]} />
+          <meshStandardMaterial {...([mat.cyanGlow, mat.violet, mat.cyan, mat.violet][i])} />
+        </mesh>
+      ))}
+
+      {/* Bumpers / shoulder buttons */}
+      <mesh position={[-0.28, 0.1, 0.22]}><boxGeometry args={[0.2, 0.03, 0.06]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      <mesh position={[0.28, 0.1, 0.22]}><boxGeometry args={[0.2, 0.03, 0.06]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+
+      {/* Triggers */}
+      <mesh position={[-0.28, 0.04, 0.26]}><boxGeometry args={[0.14, 0.06, 0.04]} /><meshStandardMaterial {...mat.body} /></mesh>
+      <mesh position={[0.28, 0.04, 0.26]}><boxGeometry args={[0.14, 0.06, 0.04]} /><meshStandardMaterial {...mat.body} /></mesh>
+
+      {/* Center buttons */}
+      <mesh position={[-0.04, 0.11, 0.05]}><cylinderGeometry args={[0.018, 0.018, 0.015, 12]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      <mesh position={[0.04, 0.11, 0.05]}><cylinderGeometry args={[0.018, 0.018, 0.015, 12]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      {/* Home button */}
+      <mesh position={[0, 0.115, 0.05]}><cylinderGeometry args={[0.025, 0.025, 0.015, 16]} /><meshStandardMaterial {...mat.cyanGlow} /></mesh>
+
+      {/* Light bar */}
+      <mesh position={[0, 0.1, 0.23]}><boxGeometry args={[0.25, 0.015, 0.01]} /><meshStandardMaterial {...mat.cyanGlow} /></mesh>
+    </group>
+  );
+};
+
+/* ═══════════════════════════════════════════
+   8. DYNAMIC LED WALL — Panel grid wall
+   ═══════════════════════════════════════════ */
+const LEDWallModel = () => {
+  const ref = useRef<THREE.Group>(null!);
+  useFrame((_, d) => { ref.current.rotation.y += d * 0.15; });
+  const panels = useMemo(() => {
+    const arr: { pos: [number,number,number]; h: number; ci: number }[] = [];
+    for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) {
+      arr.push({ pos: [(x-2)*0.18, (y-2)*0.18, 0], h: 0.08 + Math.random()*0.12, ci: Math.floor(Math.random()*3) });
+    }
+    return arr;
+  }, []);
+  return (
+    <group ref={ref}>
+      {/* Back plate */}
+      <mesh position={[0, 0, -0.06]}><boxGeometry args={[1, 1, 0.03]} /><meshStandardMaterial {...mat.body} /></mesh>
+      {/* Frame */}
+      <mesh position={[0, 0, -0.04]}><boxGeometry args={[1.05, 1.05, 0.01]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      {/* LED panels */}
       {panels.map((p, i) => (
         <mesh key={i} position={[p.pos[0], p.pos[1], p.h/2]}>
-          <boxGeometry args={[0.2, 0.2, p.h]} />
-          <meshStandardMaterial {...(i % 3 === 0 ? violet : cyanBright)} />
+          <boxGeometry args={[0.15, 0.15, p.h]} />
+          <meshStandardMaterial {...([mat.cyanGlow, mat.violet, mat.cyan][p.ci])} />
         </mesh>
       ))}
     </group>
   );
 };
 
-/* ─── Robotic Arm ─── */
+/* ═══════════════════════════════════════════
+   9. ROBOTICS — Industrial robot arm
+   ═══════════════════════════════════════════ */
 const RobotArmModel = () => {
   const ref = useRef<THREE.Group>(null!);
   useFrame((_, d) => { ref.current.rotation.y += d * 0.2; });
   return (
     <group ref={ref}>
-      <mesh position={[0, -0.5, 0]}><cylinderGeometry args={[0.35, 0.4, 0.15, 16]} /><meshStandardMaterial {...cyan} /></mesh>
-      <mesh position={[0, -0.2, 0]}><cylinderGeometry args={[0.08, 0.1, 0.5, 12]} /><meshStandardMaterial {...dark} /></mesh>
-      <mesh position={[0, 0.05, 0]}><sphereGeometry args={[0.1, 12, 12]} /><meshStandardMaterial {...violet} /></mesh>
-      <mesh position={[0.15, 0.25, 0]} rotation={[0, 0, -0.4]}><cylinderGeometry args={[0.06, 0.08, 0.4, 12]} /><meshStandardMaterial {...dark} /></mesh>
-      <mesh position={[0.28, 0.42, 0]}><sphereGeometry args={[0.07, 12, 12]} /><meshStandardMaterial {...violet} /></mesh>
-      <mesh position={[0.35, 0.55, 0.04]}><boxGeometry args={[0.035, 0.15, 0.025]} /><meshStandardMaterial {...cyanBright} /></mesh>
-      <mesh position={[0.35, 0.55, -0.04]}><boxGeometry args={[0.035, 0.15, 0.025]} /><meshStandardMaterial {...cyanBright} /></mesh>
+      {/* Heavy base */}
+      <mesh position={[0, -0.55, 0]}><cylinderGeometry args={[0.35, 0.4, 0.12, 24]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      <mesh position={[0, -0.48, 0]}><cylinderGeometry args={[0.28, 0.32, 0.06, 24]} /><meshStandardMaterial {...mat.body} /></mesh>
+      {/* Swivel joint */}
+      <mesh position={[0, -0.4, 0]}><cylinderGeometry args={[0.14, 0.14, 0.1, 20]} /><meshStandardMaterial {...mat.violet} /></mesh>
+      {/* Lower arm */}
+      <mesh position={[0, -0.2, 0]}><cylinderGeometry args={[0.07, 0.09, 0.4, 16]} /><meshStandardMaterial {...mat.body} /></mesh>
+      {/* Elbow joint */}
+      <mesh position={[0, 0.02, 0]}><sphereGeometry args={[0.1, 20, 20]} /><meshStandardMaterial {...mat.violet} /></mesh>
+      {/* Upper arm */}
+      <mesh position={[0.12, 0.22, 0]} rotation={[0, 0, -0.35]}><cylinderGeometry args={[0.055, 0.07, 0.38, 16]} /><meshStandardMaterial {...mat.body} /></mesh>
+      {/* Wrist joint */}
+      <mesh position={[0.24, 0.38, 0]}><sphereGeometry args={[0.065, 16, 16]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      {/* Gripper mount */}
+      <mesh position={[0.3, 0.48, 0]}><cylinderGeometry args={[0.04, 0.05, 0.1, 12]} /><meshStandardMaterial {...mat.chrome} /></mesh>
+      {/* Gripper fingers */}
+      <mesh position={[0.3, 0.56, 0.035]}><boxGeometry args={[0.025, 0.12, 0.015]} /><meshStandardMaterial {...mat.cyan} /></mesh>
+      <mesh position={[0.3, 0.56, -0.035]}><boxGeometry args={[0.025, 0.12, 0.015]} /><meshStandardMaterial {...mat.cyan} /></mesh>
+      {/* Finger tips */}
+      <mesh position={[0.3, 0.62, 0.035]} rotation={[0.3, 0, 0]}><boxGeometry args={[0.025, 0.04, 0.015]} /><meshStandardMaterial {...mat.cyanGlow} /></mesh>
+      <mesh position={[0.3, 0.62, -0.035]} rotation={[-0.3, 0, 0]}><boxGeometry args={[0.025, 0.04, 0.015]} /><meshStandardMaterial {...mat.cyanGlow} /></mesh>
+      {/* Cables */}
+      <mesh position={[-0.06, -0.1, 0.08]}><cylinderGeometry args={[0.012, 0.012, 0.5, 6]} /><meshStandardMaterial {...mat.rubber} /></mesh>
     </group>
   );
 };
 
-/* ─── Gen AI ─── */
+/* ═══════════════════════════════════════════
+   10. GEN AI — Neural network / brain
+   ═══════════════════════════════════════════ */
 const GenAIModel = () => {
   const ref = useRef<THREE.Group>(null!);
-  useFrame((_, d) => { ref.current.rotation.y += d * 0.3; });
+  useFrame((_, d) => { ref.current.rotation.y += d * 0.25; });
+  const nodes = useMemo(() => {
+    const arr: [number,number,number][] = [];
+    for (let i = 0; i < 20; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const r = 0.35 + Math.random() * 0.15;
+      arr.push([r*Math.sin(phi)*Math.cos(theta), r*Math.sin(phi)*Math.sin(theta), r*Math.cos(phi)]);
+    }
+    return arr;
+  }, []);
   return (
     <group ref={ref}>
-      <mesh><octahedronGeometry args={[0.25, 0]} /><meshStandardMaterial {...cyanBright} /></mesh>
+      {/* Core brain sphere */}
+      <mesh><sphereGeometry args={[0.22, 24, 24]} /><meshStandardMaterial {...mat.violet} /></mesh>
+      {/* Inner glow */}
+      <mesh><sphereGeometry args={[0.18, 16, 16]} /><meshStandardMaterial {...mat.cyanGlow} /></mesh>
+      {/* Neural nodes */}
+      {nodes.map((p, i) => (
+        <mesh key={i} position={p}><sphereGeometry args={[0.03, 10, 10]} /><meshStandardMaterial {...(i%2===0 ? mat.cyanGlow : mat.cyan)} /></mesh>
+      ))}
+      {/* Orbital rings */}
+      {[0, 1, 2].map(i => (
+        <mesh key={i} rotation={[i*0.8, i*1.2, i*0.4]}>
+          <torusGeometry args={[0.42+i*0.05, 0.012, 8, 48]} /><meshStandardMaterial {...mat.chrome} />
+        </mesh>
+      ))}
+      {/* Sparkle diamonds */}
       {[0, 1, 2, 3].map(i => {
-        const a = (i/4) * Math.PI * 2;
-        const r = 0.5 + (i%2)*0.15;
+        const a = (i/4)*Math.PI*2;
         return (
-          <mesh key={i} position={[Math.cos(a)*r, Math.sin(a)*0.3, Math.sin(a)*r]}>
-            <octahedronGeometry args={[0.1 + (i%2)*0.05, 0]} />
-            <meshStandardMaterial {...(i%2===0 ? cyanBright : violet)} />
+          <mesh key={`d${i}`} position={[Math.cos(a)*0.6, Math.sin(a)*0.25, Math.sin(a)*0.6]}>
+            <octahedronGeometry args={[0.06, 0]} /><meshStandardMaterial {...mat.cyanGlow} />
           </mesh>
         );
       })}
-      {[0, Math.PI/3, Math.PI*2/3].map((a, i) => (
-        <mesh key={i} rotation={[a, a/2, 0]}>
-          <torusGeometry args={[0.4, 0.015, 8, 32]} />
-          <meshStandardMaterial {...cyan} />
-        </mesh>
-      ))}
     </group>
   );
 };
@@ -204,10 +390,11 @@ const GenAIModel = () => {
 const MiniScene = ({ children, hovered }: { children: React.ReactNode; hovered: boolean }) => (
   <div className="w-full h-36 relative">
     <Canvas camera={{ position: [0, 0.5, 2.5], fov: 30 }} style={{ background: "transparent" }} gl={{ alpha: true, antialias: true }}>
-      <ambientLight intensity={0.4} />
-      <directionalLight position={[3, 4, 3]} intensity={0.8} color="#ffffff" />
-      <pointLight position={[2, 3, 2]} intensity={0.6} color="#00F0FF" />
-      <pointLight position={[-2, 1, -1]} intensity={0.3} color="#7A5CFF" />
+      <ambientLight intensity={0.35} />
+      <directionalLight position={[3, 5, 4]} intensity={1} color="#ffffff" />
+      <pointLight position={[2, 2, 3]} intensity={0.5} color="#00F0FF" />
+      <pointLight position={[-3, 1, -2]} intensity={0.3} color="#7A5CFF" />
+      <hemisphereLight color="#00F0FF" groundColor="#1a1a2e" intensity={0.15} />
       <Float speed={1.5} rotationIntensity={0} floatIntensity={0.3} floatingRange={[-0.05, 0.05]}>
         <ZoomGroup hovered={hovered}>
           {children}
@@ -234,7 +421,6 @@ const ProductCard = ({ product, i }: { product: typeof products[0]; i: number })
   const [hovered, setHovered] = useState(false);
   return (
     <motion.div
-      key={product.name}
       initial={{ opacity: 0, y: 30 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
@@ -259,7 +445,6 @@ const ProductGrid3D = () => {
       <div className="absolute inset-0 pointer-events-none" style={{
         background: "radial-gradient(ellipse at 50% 30%, hsl(var(--cyan-glow) / 0.04) 0%, transparent 60%)"
       }} />
-
       <div className="max-w-7xl mx-auto relative z-10">
         <motion.div
           initial={{ opacity: 0, y: 30 }}
@@ -276,7 +461,6 @@ const ProductGrid3D = () => {
             Cutting-edge technology solutions that bridge the gap between digital innovation and physical interaction.
           </p>
         </motion.div>
-
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6">
           {products.map((product, i) => (
             <ProductCard key={product.name} product={product} i={i} />
