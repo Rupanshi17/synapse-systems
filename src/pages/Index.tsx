@@ -28,6 +28,7 @@ const Index = () => {
           <Navbar />
           <HeroSection />
           <ProductShowcase />
+          <ProductGrid3D />
           <Ring3DCarousel />
           <TechnologySection />
           <UseCasesSection />
