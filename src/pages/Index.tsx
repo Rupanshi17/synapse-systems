@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import Navbar from "@/components/Navbar";
 import HeroSection from "@/components/HeroSection";
 import ProductShowcase from "@/components/ProductShowcase";
+import ProductGrid3D from "@/components/ProductGrid3D";
 import Ring3DCarousel from "@/components/Ring3DCarousel";
 import TechnologySection from "@/components/TechnologySection";
 import UseCasesSection from "@/components/UseCasesSection";
